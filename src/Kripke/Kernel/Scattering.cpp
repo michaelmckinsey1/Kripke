@@ -73,7 +73,9 @@ struct ScatteringSdom {
 
 #if defined(KRIPKE_USE_HIP)
     if constexpr(std::is_same<AL,
-        ArchLayoutT<ArchT_HIP, LayoutT_ZGD>>::value){
+        ArchLayoutT<ArchT_HIP, LayoutT_ZGD>>::value ||
+                 std::is_same<AL,
+        ArchLayoutT<ArchT_HIP, LayoutT_GDZ>>::value){
       // One thread owns an output moment/group/zone throughout the source
       // contraction. Retain its running value rather than reloading and
       // storing phi_out after every source group.
