@@ -363,12 +363,15 @@ struct Policy_LPlusTimes<ArchLayoutT<ArchT_HIP, LayoutT_DZG>> {
 
 template<>
 struct Policy_LPlusTimes<ArchLayoutT<ArchT_HIP, LayoutT_GDZ>> {
+    // Zones are spread over a full grid of 256-thread blocks (one block row
+    // per group/direction) instead of 1024 threads striding through all
+    // zones of a group/direction in a single block.
     using ExecPolicy =
       KernelPolicy<
-        HipKernel<
-          For<2, hip_block_x_loop, // group
-            For<0, hip_block_y_loop, // direction
-              For<3, hip_thread_x_loop, // zone
+        RAJA::statement::HipKernelFixed<256,
+          For<2, RAJA::hip_block_z_loop, // group
+            For<0, RAJA::hip_block_y_loop, // direction
+              For<3, RAJA::hip_global_size_x_direct<256>, // zone
                 For<1, seq_exec, // Moment
                   Lambda<0>
                 >
