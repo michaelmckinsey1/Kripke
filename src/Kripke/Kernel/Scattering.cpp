@@ -12,6 +12,7 @@
 #include <Kripke/Core/PartitionSpace.h>
 #include <Kripke/Timing.h>
 #include <Kripke/VarTypes.h>
+#include <type_traits>
 
 using namespace Kripke;
 using namespace Kripke::Core;
@@ -70,6 +71,52 @@ struct ScatteringSdom {
     int num_groups_dst = set_group.size(sdom_dst);
     int num_moments =    set_moment.size(sdom_dst);
 
+#if defined(KRIPKE_USE_HIP)
+    if constexpr(std::is_same<AL,
+        ArchLayoutT<ArchT_HIP, LayoutT_ZGD>>::value){
+      // One thread owns an output moment/group/zone throughout the source
+      // contraction. Retain its running value rather than reloading and
+      // storing phi_out after every source group.
+      using AccumPolicy = RAJA::KernelPolicy<
+        RAJA::statement::HipKernel<
+          RAJA::statement::For<0, RAJA::hip_block_x_loop,
+            RAJA::statement::For<1, RAJA::hip_block_y_loop,
+              RAJA::statement::For<2, RAJA::hip_thread_x_loop,
+                RAJA::statement::Lambda<0>
+              >
+            >
+          >
+        >
+      >;
+      RAJA::kernel<AccumPolicy>(
+        camp::make_tuple(
+          RAJA::TypedRangeSegment<Moment>(0, num_moments),
+          RAJA::TypedRangeSegment<Group>(0, num_groups_dst),
+          RAJA::TypedRangeSegment<Zone>(0, num_zones)),
+        KRIPKE_LAMBDA (Moment nm, Group g, Zone z) {
+          double result = phi_out(nm, g, z);
+          for(Group gp{0}; gp < num_groups_src; ++gp){
+            Legendre n = moment_to_legendre(nm);
+            GlobalGroup global_g{*g+glower_dst};
+            GlobalGroup global_gp{*gp+glower_src};
+            MixElem mix_start = zone_to_mixelem(z);
+            MixElem mix_stop = mix_start + zone_to_num_mixelem(z);
+
+            double sigs_z = 0.0;
+            for(MixElem mix = mix_start; mix < mix_stop; ++mix){
+              Material mat = mixelem_to_material(mix);
+              double fraction = mixelem_to_fraction(mix);
+              sigs_z += sigs(mat, n, global_g, global_gp) * fraction;
+            }
+            result += sigs_z * phi(nm, gp, z);
+          }
+          phi_out(nm, g, z) = result;
+        }
+      );
+    }
+    else
+#endif
+    {
     RAJA::kernel<ExecPolicy>(
         camp::make_tuple(
             RAJA::TypedRangeSegment<Moment>(0, num_moments),
@@ -97,6 +144,7 @@ struct ScatteringSdom {
             phi_out(nm, g, z) += sigs_z * phi(nm, gp, z);
         }
     );
+    }
   }
 
 };
