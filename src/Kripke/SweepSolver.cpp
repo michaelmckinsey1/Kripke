@@ -109,33 +109,56 @@ void Kripke::SweepSolver (Kripke::Core::DataStore &data_store, std::vector<SdomI
 #endif
 
 #if defined(KRIPKE_USE_HIP)
+    // Subdomains of the ready list that share sizes and traversal direction
+    // are swept together, several per launch (subdomain on block.z), which
+    // fills the GPU beyond what the hardware queues allow concurrent
+    // single-subdomain launches to.  Launches go round robin over the stream
+    // pool; subdomains that cannot be batched are launched singly.
+    std::vector<SdomId> pooled = sdom_ready;
+    std::vector<std::vector<SdomId>> chunks;
+    std::vector<RAJA::resources::HipEvent> chunk_done;
+    if(num_used > 1){
+      std::vector<SdomId> rest;
+      Kripke::Kernel::sweepSubdomainsBatched(data_store, sdom_ready, rest,
+                                             0, &chunks,
+                                             num_sweep_streams, &chunk_done);
+      pooled = rest;
+    }
+
     std::vector<RAJA::resources::HipEvent> sweep_done;
-    sweep_done.reserve(sdom_ready.size());
-#endif
-    for (auto ii = 0; ii < sdom_ready.size(); ++ii) {
-      // Perform subdomain sweep
-#if defined(KRIPKE_USE_HIP)
-      int const slot = (num_used > 1) ? (int)(ii % num_sweep_streams) : -1;
-      Kripke::Kernel::sweepSubdomain(data_store, sdom_ready[ii], slot);
+    sweep_done.reserve(pooled.size());
+    for (auto ii = 0; ii < pooled.size(); ++ii) {
+      // Perform subdomain sweep (continuing the stream round robin)
+      int const slot = (num_used > 1) ? (int)((chunks.size() + ii) % num_sweep_streams) : -1;
+      Kripke::Kernel::sweepSubdomain(data_store, pooled[ii], slot);
       if(num_used > 1){
         sweep_done.push_back(RAJA::resources::Hip(slot).get_event());
       }
-#else
-      Kripke::Kernel::sweepSubdomain(data_store, sdom_ready[ii]);
-#endif
     }
 
-    // Mark as complete (and do any communication).  With the stream pool,
-    // complete each subdomain as soon as its own sweep has finished, so its
-    // downwind sends leave while the rest of the ready list still runs.
-    for (auto ii = 0; ii < sdom_ready.size(); ++ii) {
-#if defined(KRIPKE_USE_HIP)
+    // Mark as complete (and do any communication).  Complete each launch's
+    // subdomains as soon as that launch has finished, so their downwind
+    // sends leave while the rest of the ready list still runs.
+    for (size_t c = 0; c < chunks.size(); ++ c){
+      chunk_done[c].wait();
+      for (SdomId s : chunks[c]){
+        comm->markComplete(s);
+      }
+    }
+    for (auto ii = 0; ii < pooled.size(); ++ii) {
       if(num_used > 1){
         sweep_done[ii].wait();
       }
-#endif
+      comm->markComplete(pooled[ii]);
+    }
+#else
+    for (auto ii = 0; ii < sdom_ready.size(); ++ii) {
+      Kripke::Kernel::sweepSubdomain(data_store, sdom_ready[ii]);
+    }
+    for (auto ii = 0; ii < sdom_ready.size(); ++ii) {
       comm->markComplete(sdom_ready[ii]);
     }
+#endif
   }
 
 // async execution needs synchronization

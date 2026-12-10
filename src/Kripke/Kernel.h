@@ -9,6 +9,7 @@
 #define KRIPKE_KERNEL_H__
 
 #include <Kripke.h>
+#include <vector>
 #include <Kripke/ArchLayout.h>
 #include <Kripke/Core/DataStore.h>
 #include <utility>
@@ -130,6 +131,25 @@ namespace Kripke {
     // of the default stream; the caller is responsible for ordering.
     void sweepSubdomain(Kripke::Core::DataStore &data_store, Kripke::SdomId sdom_id,
                         int stream_slot = -1);
+
+    // HIP/GDZ only: sweep several independent subdomains with one launch.
+    // Subdomains that cannot share a launch (different sizes or traversal
+    // direction) are returned in `rest`, for the caller to sweep one by one.
+    // Each launch (at most max_batch subdomains, 0 = unlimited) goes to a
+    // pooled stream (launch % num_streams); `launched` receives the
+    // subdomains of each launch and `done` an event recorded after each.
+    // The caller must have synchronized all moves the sweeps depend on.
+    // Returns the number of launches issued.
+    int sweepSubdomainsBatched(Kripke::Core::DataStore &data_store,
+                               std::vector<Kripke::SdomId> const &sdoms,
+                               std::vector<Kripke::SdomId> &rest,
+                               int max_batch = 0,
+                               std::vector<std::vector<Kripke::SdomId>> *launched = nullptr
+#if defined(KRIPKE_USE_HIP)
+                               , int num_streams = 0,
+                               std::vector<RAJA::resources::HipEvent> *done = nullptr
+#endif
+                               );
 
 
     template<typename FieldType>
