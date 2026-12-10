@@ -83,14 +83,26 @@ void Kripke::SweepSolver (Kripke::Core::DataStore &data_store, std::vector<SdomI
     constexpr int num_sweep_streams = 16;  // camp's HIP stream pool size
     int const num_used = std::min<int>(num_sweep_streams, sdom_ready.size());
     if(num_used > 1){
-      // Planes received by (host) MPI are moved to the device by CHAI when
-      // a device pointer is requested.  Do those moves for the whole ready
-      // list now, then synchronize, so that no pooled-stream sweep can race
-      // with a host->device move or with the boundary clears above.
+      // CHAI moves a chunk host->device (asynchronously, on the default
+      // stream) the first time a device pointer is requested after it was
+      // last touched on the host: planes received by host MPI, and on first
+      // use the quadrature/mesh fields generated on the host.  Do every move
+      // the ready list's sweeps need now, then synchronize, so that no
+      // pooled-stream sweep can race with a move or with the boundary clears.
       for (auto ii = 0; ii < sdom_ready.size(); ++ii) {
-        data_store.getVariable<Field_IPlane>("i_plane").getDeviceData(sdom_ready[ii]);
-        data_store.getVariable<Field_JPlane>("j_plane").getDeviceData(sdom_ready[ii]);
-        data_store.getVariable<Field_KPlane>("k_plane").getDeviceData(sdom_ready[ii]);
+        SdomId sd = sdom_ready[ii];
+        data_store.getVariable<Field_IPlane>("i_plane").getDeviceData(sd);
+        data_store.getVariable<Field_JPlane>("j_plane").getDeviceData(sd);
+        data_store.getVariable<Field_KPlane>("k_plane").getDeviceData(sd);
+        data_store.getVariable<Field_Direction2Double>("quadrature/xcos").getDeviceData(sd);
+        data_store.getVariable<Field_Direction2Double>("quadrature/ycos").getDeviceData(sd);
+        data_store.getVariable<Field_Direction2Double>("quadrature/zcos").getDeviceData(sd);
+        data_store.getVariable<Field_ZoneI2Double>("dx").getDeviceData(sd);
+        data_store.getVariable<Field_ZoneJ2Double>("dy").getDeviceData(sd);
+        data_store.getVariable<Field_ZoneK2Double>("dz").getDeviceData(sd);
+        data_store.getVariable<Field_SigmaTZonal>("sigt_zonal").getDeviceData(sd);
+        data_store.getVariable<Field_Flux>("psi").getDeviceData(sd);
+        data_store.getVariable<Field_Flux>("rhs").getDeviceData(sd);
       }
       RAJA::synchronize<RAJA::hip_synchronize>();
     }
