@@ -165,7 +165,8 @@ void ParallelComm::postRecvs(Kripke::Core::DataStore &data_store, SdomId sdom_id
       plane_data_ptr = plane_data.getDeviceData(sdom_id);
     }
     else{
-      plane_data_ptr = plane_data.getHostData(sdom_id);
+      // MPI overwrites the whole buffer: skip CHAI's device->host move
+      plane_data_ptr = plane_data.getHostDataForOverwrite(sdom_id);
     }
 
     GlobalSdomId global_sdom_id = local_to_global(sdom_id);
