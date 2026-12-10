@@ -12,6 +12,7 @@
 #include <Kripke/ParallelComm.h>
 #include <Kripke/Timing.h>
 #include <Kripke/VarTypes.h>
+#include <algorithm>
 #include <vector>
 #include <stdio.h>
 
@@ -53,9 +54,15 @@ void Kripke::SweepSolver (Kripke::Core::DataStore &data_store, std::vector<SdomI
     std::vector<SdomId> sdom_ready;
     sdom_ready = comm->readySubdomains();
 
-    // Run the ready list
+    // The subdomains of a ready list are mutually independent.  Each sweep
+    // kernel only fills a fraction of the GPU (one block per group), so
+    // launch the whole ready list concurrently on a pool of streams, then
+    // complete them (markComplete does host copies and MPI sends).
+    //
+    // Boundary clears run on the default stream; the pooled streams wait on
+    // an event recorded after them.  A device synchronize separates the
+    // sweeps from markComplete and from the next ready list.
     for (auto ii = 0; ii < sdom_ready.size(); ++ii) {
-    
       SdomId sdom_id = sdom_ready[ii];
 
       auto upwind = field_upwind.getView(sdom_id);
@@ -70,12 +77,44 @@ void Kripke::SweepSolver (Kripke::Core::DataStore &data_store, std::vector<SdomI
       if(upwind(Dimension{2}) == -1){
         Kripke::Kernel::kConst(data_store.getVariable<Field_KPlane>("k_plane"), sdom_id, 0.0);
       }
+    }
 
+#if defined(KRIPKE_USE_HIP)
+    constexpr int num_sweep_streams = 16;  // camp's HIP stream pool size
+    int const num_used = std::min<int>(num_sweep_streams, sdom_ready.size());
+    if(num_used > 1){
+      // Planes received by (host) MPI are moved to the device by CHAI when
+      // a device pointer is requested.  Do those moves for the whole ready
+      // list now, then synchronize, so that no pooled-stream sweep can race
+      // with a host->device move or with the boundary clears above.
+      for (auto ii = 0; ii < sdom_ready.size(); ++ii) {
+        data_store.getVariable<Field_IPlane>("i_plane").getDeviceData(sdom_ready[ii]);
+        data_store.getVariable<Field_JPlane>("j_plane").getDeviceData(sdom_ready[ii]);
+        data_store.getVariable<Field_KPlane>("k_plane").getDeviceData(sdom_ready[ii]);
+      }
+      RAJA::synchronize<RAJA::hip_synchronize>();
+    }
+#endif
+
+    for (auto ii = 0; ii < sdom_ready.size(); ++ii) {
       // Perform subdomain sweep
-      Kripke::Kernel::sweepSubdomain(data_store, Kripke::SdomId{sdom_id});
+#if defined(KRIPKE_USE_HIP)
+      int const slot = (num_used > 1) ? (int)(ii % num_sweep_streams) : -1;
+      Kripke::Kernel::sweepSubdomain(data_store, sdom_ready[ii], slot);
+#else
+      Kripke::Kernel::sweepSubdomain(data_store, sdom_ready[ii]);
+#endif
+    }
 
-      // Mark as complete (and do any communication)
-      comm->markComplete(sdom_id);
+#if defined(KRIPKE_USE_HIP)
+    if(num_used > 1){
+      RAJA::synchronize<RAJA::hip_synchronize>();
+    }
+#endif
+
+    // Mark as complete (and do any communication)
+    for (auto ii = 0; ii < sdom_ready.size(); ++ii) {
+      comm->markComplete(sdom_ready[ii]);
     }
   }
 

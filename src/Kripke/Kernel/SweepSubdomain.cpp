@@ -11,6 +11,7 @@
 #include <Kripke/Arch/SweepSubdomains.h>
 #include <Kripke/Timing.h>
 #include <Kripke/VarTypes.h>
+#include <type_traits>
 
 using namespace Kripke;
 using namespace Kripke::Core;
@@ -24,7 +25,8 @@ struct SweepSdom {
   template<typename AL>
   RAJA_INLINE
   void operator()(AL al, Kripke::Core::DataStore &data_store,
-                  Kripke::SdomId              sdom_id) const
+                  Kripke::SdomId              sdom_id,
+                  int                         stream_slot) const
   {
 
     using ExecPolicy = typename Kripke::Arch::Policy_SweepSubdomains<AL>::ExecPolicy;
@@ -73,17 +75,14 @@ struct SweepSdom {
 
     auto zone_layout = data_store.getVariable<ProductSet<3>>("Set/Zone").getLayout(sdom_id);
 
-    RAJA::kernel<ExecPolicy>(
-        camp::make_tuple(
+    auto segments = camp::make_tuple(
             RAJA::TypedRangeSegment<Direction>(0, num_directions),
             RAJA::TypedRangeSegment<Group>(0, num_groups),
             RAJA::TypedRangeStrideSegment<ZoneK>(*start_k, *end_k, kd),
             RAJA::TypedRangeStrideSegment<ZoneJ>(*start_j, *end_j, jd),
-            RAJA::TypedRangeStrideSegment<ZoneI>(*start_i, *end_i, id)
+            RAJA::TypedRangeStrideSegment<ZoneI>(*start_i, *end_i, id));
 
-
-    ),
-        KRIPKE_LAMBDA (Direction d, Group g, ZoneK k, ZoneJ j, ZoneI i) {
+    auto body = KRIPKE_LAMBDA (Direction d, Group g, ZoneK k, ZoneJ j, ZoneI i) {
 
             double xcos_dxi = 2.0 * xcos(d) / dx(i);
             double ycos_dyj = 2.0 * ycos(d) / dy(j);
@@ -105,20 +104,31 @@ struct SweepSdom {
             psi_fr(d, g, i, k) = 2.0 * psi_d_g_z - psi_fr(d, g, i, k);
             psi_bo(d, g, i, j) = 2.0 * psi_d_g_z - psi_bo(d, g, i, j);
 
-        }
-    );
+        };
+
+#if defined(KRIPKE_USE_HIP)
+    if constexpr(std::is_same<typename AL::arch_t, ArchT_HIP>::value){
+      if(stream_slot >= 0){
+        RAJA::kernel_resource<ExecPolicy>(segments,
+            RAJA::resources::Hip(stream_slot), body);
+        return;
+      }
+    }
+#endif
+    (void)stream_slot;
+    RAJA::kernel<ExecPolicy>(segments, body);
   }
 };
 
 const std::string SweepSdom::KernelName = "sweepSubdomain";
 
 void Kripke::Kernel::sweepSubdomain(Kripke::Core::DataStore &data_store,
-    Kripke::SdomId sdom_id)
+    Kripke::SdomId sdom_id, int stream_slot)
 {
   KRIPKE_TIMER(data_store, SweepSubdomain);
 
   ArchLayoutV al_v = data_store.getVariable<ArchLayout>("al").al_v;
 
-  Kripke::dispatch(al_v, SweepSdom{}, data_store, sdom_id);
+  Kripke::dispatch(al_v, SweepSdom{}, data_store, sdom_id, stream_slot);
 
 }

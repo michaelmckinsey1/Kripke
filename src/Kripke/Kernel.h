@@ -126,7 +126,10 @@ namespace Kripke {
     void source(Kripke::Core::DataStore &data_store);
 
 
-    void sweepSubdomain(Kripke::Core::DataStore &data_store, Kripke::SdomId sdom_id);
+    // stream_slot >= 0 launches the (GPU) sweep on that pooled stream instead
+    // of the default stream; the caller is responsible for ordering.
+    void sweepSubdomain(Kripke::Core::DataStore &data_store, Kripke::SdomId sdom_id,
+                        int stream_slot = -1);
 
 
     template<typename FieldType>
