@@ -48,19 +48,26 @@ struct LPlusTimesSdom {
     if constexpr(requires { typename Policy::AccumPolicy; }){
       // The policy gives each thread one rhs(d,g,z): sum its moments in a
       // register, in the same (ascending) order, and write rhs once.
-      RAJA::kernel<typename Policy::AccumPolicy>(
-          camp::make_tuple(
-              RAJA::TypedRangeSegment<Direction>(0, num_directions),
-              RAJA::TypedRangeSegment<Group>(0, num_groups),
-              RAJA::TypedRangeSegment<Zone>(0, num_zones) ),
-          KRIPKE_LAMBDA (Direction d, Group g, Zone z) {
-              double result = rhs(d,g,z);
-              for(Moment nm{0}; nm < num_moments; ++ nm){
-                result += ell_plus(d, nm) * phi_out(nm, g, z);
-              }
-              rhs(d,g,z) = result;
+      auto segments = camp::make_tuple(
+          RAJA::TypedRangeSegment<Direction>(0, num_directions),
+          RAJA::TypedRangeSegment<Group>(0, num_groups),
+          RAJA::TypedRangeSegment<Zone>(0, num_zones) );
+      auto body = KRIPKE_LAMBDA (Direction d, Group g, Zone z) {
+          double result = rhs(d,g,z);
+          for(Moment nm{0}; nm < num_moments; ++ nm){
+            result += ell_plus(d, nm) * phi_out(nm, g, z);
           }
-      );
+          rhs(d,g,z) = result;
+      };
+      // Policies whose thread index is direction provide an alternative for
+      // direction sets with few directions (< 8).
+      if constexpr(requires { typename Policy::AccumPolicyShortInner; }){
+        if(num_directions < 8){
+          RAJA::kernel<typename Policy::AccumPolicyShortInner>(segments, body);
+          return;
+        }
+      }
+      RAJA::kernel<typename Policy::AccumPolicy>(segments, body);
     }
     else {
     // Compute:  rhs =  ell_plus * phi_out

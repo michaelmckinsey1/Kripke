@@ -272,6 +272,20 @@ struct Policy_LPlusTimes<ArchLayoutT<ArchT_CUDA, LayoutT_GZD>> {
           >
         >
       >;
+    // Threads on direction (stride 1) are idle when a direction set holds
+    // few directions; then spread zones (next-innermost) over a full grid.
+    using AccumPolicyShortInner =
+      KernelPolicy<
+        RAJA::statement::CudaKernelFixed<256,
+          For<0, RAJA::cuda_block_z_loop, // direction
+            For<1, RAJA::cuda_block_y_loop, // group
+              For<2, RAJA::cuda_global_size_x_direct<256>, // zone
+                Lambda<0>
+              >
+            >
+          >
+        >
+      >;
 };
 
 template<>
@@ -300,6 +314,20 @@ struct Policy_LPlusTimes<ArchLayoutT<ArchT_CUDA, LayoutT_ZGD>> {
           For<2, cuda_block_x_loop, // zone
             For<1, cuda_block_y_loop, // group
               For<0, cuda_thread_x_loop, // direction
+                Lambda<0>
+              >
+            >
+          >
+        >
+      >;
+    // Threads on direction (stride 1) are idle when a direction set holds
+    // few directions; then put groups (next-innermost) on the threads.
+    using AccumPolicyShortInner =
+      KernelPolicy<
+        CudaKernel<
+          For<2, cuda_block_x_loop, // zone
+            For<0, cuda_block_y_loop, // direction
+              For<1, cuda_thread_x_loop, // group
                 Lambda<0>
               >
             >
@@ -376,6 +404,20 @@ struct Policy_LPlusTimes<ArchLayoutT<ArchT_HIP, LayoutT_GZD>> {
           >
         >
       >;
+    // Threads on direction (stride 1) are idle when a direction set holds
+    // few directions; then spread zones (next-innermost) over a full grid.
+    using AccumPolicyShortInner =
+      KernelPolicy<
+        RAJA::statement::HipKernelFixed<256,
+          For<0, RAJA::hip_block_z_loop, // direction
+            For<1, RAJA::hip_block_y_loop, // group
+              For<2, RAJA::hip_global_size_x_direct<256>, // zone
+                Lambda<0>
+              >
+            >
+          >
+        >
+      >;
 };
 
 template<>
@@ -404,6 +446,20 @@ struct Policy_LPlusTimes<ArchLayoutT<ArchT_HIP, LayoutT_ZGD>> {
           For<2, hip_block_x_loop, // zone
             For<1, hip_block_y_loop, // group
               For<0, hip_thread_x_loop, // direction
+                Lambda<0>
+              >
+            >
+          >
+        >
+      >;
+    // Threads on direction (stride 1) are idle when a direction set holds
+    // few directions; then put groups (next-innermost) on the threads.
+    using AccumPolicyShortInner =
+      KernelPolicy<
+        HipKernel<
+          For<2, hip_block_x_loop, // zone
+            For<0, hip_block_y_loop, // direction
+              For<1, hip_thread_x_loop, // group
                 Lambda<0>
               >
             >
