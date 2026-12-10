@@ -30,7 +30,7 @@ struct LPlusTimesSdom {
                   Field_EllPlus   &field_ell_plus) const
   {
     
-    using ExecPolicy = typename Kripke::Arch::Policy_LPlusTimes<AL>::ExecPolicy;
+    using Policy = Kripke::Arch::Policy_LPlusTimes<AL>;
 
     auto sdom_al = getSdomAL(al, sdom_id);
 
@@ -45,8 +45,26 @@ struct LPlusTimesSdom {
     auto rhs      = sdom_al.getView(field_rhs);
     auto ell_plus = sdom_al.getView(field_ell_plus); 
 
+    if constexpr(requires { typename Policy::AccumPolicy; }){
+      // The policy gives each thread one rhs(d,g,z): sum its moments in a
+      // register, in the same (ascending) order, and write rhs once.
+      RAJA::kernel<typename Policy::AccumPolicy>(
+          camp::make_tuple(
+              RAJA::TypedRangeSegment<Direction>(0, num_directions),
+              RAJA::TypedRangeSegment<Group>(0, num_groups),
+              RAJA::TypedRangeSegment<Zone>(0, num_zones) ),
+          KRIPKE_LAMBDA (Direction d, Group g, Zone z) {
+              double result = rhs(d,g,z);
+              for(Moment nm{0}; nm < num_moments; ++ nm){
+                result += ell_plus(d, nm) * phi_out(nm, g, z);
+              }
+              rhs(d,g,z) = result;
+          }
+      );
+    }
+    else {
     // Compute:  rhs =  ell_plus * phi_out
-    RAJA::kernel<ExecPolicy>(
+    RAJA::kernel<typename Policy::ExecPolicy>(
         camp::make_tuple(
             RAJA::TypedRangeSegment<Direction>(0, num_directions),
             RAJA::TypedRangeSegment<Moment>(0, num_moments),
@@ -58,6 +76,7 @@ struct LPlusTimesSdom {
 
         }
     );
+    }
   }
 
 };
