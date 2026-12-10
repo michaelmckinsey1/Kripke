@@ -213,10 +213,10 @@ template<>
 struct Policy_LPlusTimes<ArchLayoutT<ArchT_CUDA, LayoutT_DGZ>> {
   using ExecPolicy =
     KernelPolicy<
-      CudaKernel<
-        For<0, cuda_block_x_loop, // Direction
-          For<2, cuda_block_y_loop, // group
-            For<3, cuda_thread_x_loop, // zone
+      RAJA::statement::CudaKernelFixed<256,
+        For<0, RAJA::cuda_block_z_loop, // Direction
+          For<2, RAJA::cuda_block_y_loop, // group
+            For<3, RAJA::cuda_global_size_x_direct<256>, // zone
               For<1, seq_exec, // Moment
                 Lambda<0>
               >
@@ -249,10 +249,10 @@ template<>
 struct Policy_LPlusTimes<ArchLayoutT<ArchT_CUDA, LayoutT_GDZ>> {
     using ExecPolicy =
       KernelPolicy<
-        CudaKernel<
-          For<2, cuda_block_x_loop, // group
-            For<0, cuda_block_y_loop, // direction
-              For<3, cuda_thread_x_loop, // zone
+        RAJA::statement::CudaKernelFixed<256,
+          For<2, RAJA::cuda_block_z_loop, // group
+            For<0, RAJA::cuda_block_y_loop, // direction
+              For<3, RAJA::cuda_global_size_x_direct<256>, // zone
                 For<1, seq_exec, // Moment
                   Lambda<0>
                 >
@@ -329,10 +329,10 @@ template<>
 struct Policy_LPlusTimes<ArchLayoutT<ArchT_HIP, LayoutT_DGZ>> {
   using ExecPolicy =
     KernelPolicy<
-      HipKernel<
-        For<0, hip_block_x_loop, // Direction
-          For<2, hip_block_y_loop, // group
-            For<3, hip_thread_x_loop, // zone
+      RAJA::statement::HipKernelFixed<256,
+        For<0, RAJA::hip_block_z_loop, // Direction
+          For<2, RAJA::hip_block_y_loop, // group
+            For<3, RAJA::hip_global_size_x_direct<256>, // zone
               For<1, seq_exec, // Moment
                 Lambda<0>
               >
@@ -365,10 +365,10 @@ template<>
 struct Policy_LPlusTimes<ArchLayoutT<ArchT_HIP, LayoutT_GDZ>> {
     using ExecPolicy =
       KernelPolicy<
-        HipKernel<
-          For<2, hip_block_x_loop, // group
-            For<0, hip_block_y_loop, // direction
-              For<3, hip_thread_x_loop, // zone
+        RAJA::statement::HipKernelFixed<256,
+          For<2, RAJA::hip_block_z_loop, // group
+            For<0, RAJA::hip_block_y_loop, // direction
+              For<3, RAJA::hip_global_size_x_direct<256>, // zone
                 For<1, seq_exec, // Moment
                   Lambda<0>
                 >
