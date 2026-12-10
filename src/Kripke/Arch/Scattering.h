@@ -228,9 +228,9 @@ struct Policy_Scattering<ArchLayoutT<ArchT_CUDA, LayoutT_DZG>> {
     using AccumPolicy =
       KernelPolicy<
         CudaKernel<
-          For<0, cuda_block_x_loop, // moment
-            For<1, cuda_block_y_loop, // DstGrp
-              For<2, cuda_thread_x_loop, // zone
+          For<2, cuda_block_x_loop, // zone
+            For<0, cuda_block_y_loop, // moment
+              For<1, cuda_thread_x_loop, // DstGrp (innermost in this layout)
                 Lambda<0>
               >
             >
@@ -262,9 +262,9 @@ struct Policy_Scattering<ArchLayoutT<ArchT_CUDA, LayoutT_GZD>> {
     using AccumPolicy =
       KernelPolicy<
         CudaKernel<
-          For<0, cuda_block_x_loop, // moment
+          For<2, cuda_block_x_loop, // zone
             For<1, cuda_block_y_loop, // DstGrp
-              For<2, cuda_thread_x_loop, // zone
+              For<0, cuda_thread_x_loop, // moment (innermost in this layout)
                 Lambda<0>
               >
             >
@@ -279,9 +279,9 @@ struct Policy_Scattering<ArchLayoutT<ArchT_CUDA, LayoutT_ZDG>> {
     using AccumPolicy =
       KernelPolicy<
         CudaKernel<
-          For<0, cuda_block_x_loop, // moment
-            For<1, cuda_block_y_loop, // DstGrp
-              For<2, cuda_thread_x_loop, // zone
+          For<2, cuda_block_x_loop, // zone
+            For<0, cuda_block_y_loop, // moment
+              For<1, cuda_thread_x_loop, // DstGrp (innermost in this layout)
                 Lambda<0>
               >
             >
@@ -296,9 +296,9 @@ struct Policy_Scattering<ArchLayoutT<ArchT_CUDA, LayoutT_ZGD>> {
     using AccumPolicy =
       KernelPolicy<
         CudaKernel<
-          For<0, cuda_block_x_loop, // moment
+          For<2, cuda_block_x_loop, // zone
             For<1, cuda_block_y_loop, // DstGrp
-              For<2, cuda_thread_x_loop, // zone
+              For<0, cuda_thread_x_loop, // moment (innermost in this layout)
                 Lambda<0>
               >
             >
@@ -331,9 +331,9 @@ struct Policy_Scattering<ArchLayoutT<ArchT_HIP, LayoutT_DZG>> {
     using AccumPolicy =
       KernelPolicy<
         HipKernel<
-          For<0, hip_block_x_loop, // moment
-            For<1, hip_block_y_loop, // DstGrp
-              For<2, hip_thread_x_loop, // zone
+          For<2, hip_block_x_loop, // zone
+            For<0, hip_block_y_loop, // moment
+              For<1, hip_thread_x_loop, // DstGrp (innermost in this layout)
                 Lambda<0>
               >
             >
@@ -365,9 +365,9 @@ struct Policy_Scattering<ArchLayoutT<ArchT_HIP, LayoutT_GZD>> {
     using AccumPolicy =
       KernelPolicy<
         HipKernel<
-          For<0, hip_block_x_loop, // moment
+          For<2, hip_block_x_loop, // zone
             For<1, hip_block_y_loop, // DstGrp
-              For<2, hip_thread_x_loop, // zone
+              For<0, hip_thread_x_loop, // moment (innermost in this layout)
                 Lambda<0>
               >
             >
@@ -382,9 +382,9 @@ struct Policy_Scattering<ArchLayoutT<ArchT_HIP, LayoutT_ZDG>> {
     using AccumPolicy =
       KernelPolicy<
         HipKernel<
-          For<0, hip_block_x_loop, // moment
-            For<1, hip_block_y_loop, // DstGrp
-              For<2, hip_thread_x_loop, // zone
+          For<2, hip_block_x_loop, // zone
+            For<0, hip_block_y_loop, // moment
+              For<1, hip_thread_x_loop, // DstGrp (innermost in this layout)
                 Lambda<0>
               >
             >
@@ -399,9 +399,9 @@ struct Policy_Scattering<ArchLayoutT<ArchT_HIP, LayoutT_ZGD>> {
     using AccumPolicy =
       KernelPolicy<
         HipKernel<
-          For<0, hip_block_x_loop, // moment
+          For<2, hip_block_x_loop, // zone
             For<1, hip_block_y_loop, // DstGrp
-              For<2, hip_thread_x_loop, // zone
+              For<0, hip_thread_x_loop, // moment (innermost in this layout)
                 Lambda<0>
               >
             >
