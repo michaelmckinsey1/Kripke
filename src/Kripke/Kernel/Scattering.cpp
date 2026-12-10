@@ -79,11 +79,14 @@ struct ScatteringSdom {
       // One thread owns an output moment/group/zone throughout the source
       // contraction. Retain its running value rather than reloading and
       // storing phi_out after every source group.
+      // Zones are spread over a full grid of 256-thread blocks; blocks for
+      // the destination groups of a zone range run together and share the
+      // phi(nm, gp, z) loads in cache.
       using AccumPolicy = RAJA::KernelPolicy<
-        RAJA::statement::HipKernel<
-          RAJA::statement::For<0, RAJA::hip_block_x_loop,
+        RAJA::statement::HipKernelFixed<256,
+          RAJA::statement::For<0, RAJA::hip_block_z_loop,
             RAJA::statement::For<1, RAJA::hip_block_y_loop,
-              RAJA::statement::For<2, RAJA::hip_thread_x_loop,
+              RAJA::statement::For<2, RAJA::hip_global_size_x_direct<256>,
                 RAJA::statement::Lambda<0>
               >
             >
