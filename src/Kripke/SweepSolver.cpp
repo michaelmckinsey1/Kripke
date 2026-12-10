@@ -108,24 +108,32 @@ void Kripke::SweepSolver (Kripke::Core::DataStore &data_store, std::vector<SdomI
     }
 #endif
 
+#if defined(KRIPKE_USE_HIP)
+    std::vector<RAJA::resources::HipEvent> sweep_done;
+    sweep_done.reserve(sdom_ready.size());
+#endif
     for (auto ii = 0; ii < sdom_ready.size(); ++ii) {
       // Perform subdomain sweep
 #if defined(KRIPKE_USE_HIP)
       int const slot = (num_used > 1) ? (int)(ii % num_sweep_streams) : -1;
       Kripke::Kernel::sweepSubdomain(data_store, sdom_ready[ii], slot);
+      if(num_used > 1){
+        sweep_done.push_back(RAJA::resources::Hip(slot).get_event());
+      }
 #else
       Kripke::Kernel::sweepSubdomain(data_store, sdom_ready[ii]);
 #endif
     }
 
-#if defined(KRIPKE_USE_HIP)
-    if(num_used > 1){
-      RAJA::synchronize<RAJA::hip_synchronize>();
-    }
-#endif
-
-    // Mark as complete (and do any communication)
+    // Mark as complete (and do any communication).  With the stream pool,
+    // complete each subdomain as soon as its own sweep has finished, so its
+    // downwind sends leave while the rest of the ready list still runs.
     for (auto ii = 0; ii < sdom_ready.size(); ++ii) {
+#if defined(KRIPKE_USE_HIP)
+      if(num_used > 1){
+        sweep_done[ii].wait();
+      }
+#endif
       comm->markComplete(sdom_ready[ii]);
     }
   }
