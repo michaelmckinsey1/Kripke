@@ -191,6 +191,30 @@ namespace Core {
 #endif
       }
 
+      /**
+       * Host pointer for a buffer the caller will completely overwrite on the
+       * host (e.g. an MPI receive).  Unlike getHostData, it does not copy the
+       * stale device contents to the host; it marks the host copy current so
+       * the next device access moves the new contents to the device.
+       */
+      RAJA_INLINE
+      ElementType *getHostDataForOverwrite(Kripke::SdomId sdom_id) {
+        size_t chunk_id = m_subdomain_to_chunk[*sdom_id];
+#if defined(KRIPKE_USE_CHAI)
+        auto &chunk = m_chunk_to_data[chunk_id];
+        ElementType *ptr = chunk.data(Kripke::CPU, false);
+        if(ptr == nullptr){
+          // no host allocation yet: let CHAI allocate (and move) as usual
+          return chunk.data(Kripke::CPU);
+        }
+        chunk.registerTouch(Kripke::CPU);
+        return ptr;
+#else
+        (void)chunk_id;
+        return getHostData(sdom_id);
+#endif
+      }
+
       RAJA_INLINE
       ElementType *getDeviceData(Kripke::SdomId sdom_id) const {
         KRIPKE_ASSERT(*sdom_id < (int)m_subdomain_to_chunk.size(),
