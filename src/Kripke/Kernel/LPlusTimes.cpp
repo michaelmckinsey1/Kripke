@@ -198,6 +198,9 @@ bool lplusTimesFusedHipGDZ(Set const &set_dir, Set const &set_group,
             ell_plus.set_data(ell_ptrs[s]);
             for(Direction d{0}; d < num_directions; ++ d){
               double result = rhs(d, g, z);
+              // Unrolled so the independent loads issue ahead of the
+              // (in-order) FMA chain instead of one memory latency per term.
+#pragma unroll 8
               for(Moment nm{0}; nm < num_moments; ++ nm){
                 result += ell_plus(d, nm) * phi_nm[*nm];
               }
