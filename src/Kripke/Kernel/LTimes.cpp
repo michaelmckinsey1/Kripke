@@ -171,10 +171,10 @@ bool ltimesFusedHipGDZ(Set const &set_dir, Set const &set_group,
   using namespace Kripke::Arch;
   using ExecPolicy =
     KernelPolicy<
-      HipKernel<
-        For<1, hip_block_x_loop, // group
-          For<0, hip_block_y_loop, // moment
-            For<2, hip_thread_x_loop, // zone
+      RAJA::statement::HipKernelFixed<256,
+        For<1, RAJA::hip_block_z_loop, // group
+          For<0, RAJA::hip_block_y_loop, // moment
+            For<2, RAJA::hip_global_size_x_direct<256>, // zone
               Lambda<0>
             >
           >
