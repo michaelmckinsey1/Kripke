@@ -211,10 +211,10 @@ template<>
 struct Policy_Scattering<ArchLayoutT<ArchT_CUDA, LayoutT_DGZ>> {
   using AccumPolicy =
     KernelPolicy<
-      CudaKernel<
-        For<0, cuda_block_x_loop, // moment
-          For<1, cuda_block_y_loop, // DstGrp
-            For<2, cuda_thread_x_loop, // zone
+      RAJA::statement::CudaKernelFixed<256,
+        For<0, RAJA::cuda_block_z_loop, // moment
+          For<1, RAJA::cuda_block_y_loop, // DstGrp
+            For<2, RAJA::cuda_global_size_x_direct<256>, // zone
               Lambda<0>
             >
           >
@@ -244,10 +244,10 @@ template<>
 struct Policy_Scattering<ArchLayoutT<ArchT_CUDA, LayoutT_GDZ>> {
     using AccumPolicy =
       KernelPolicy<
-        CudaKernel<
-          For<0, cuda_block_x_loop, // moment
-            For<1, cuda_block_y_loop, // DstGrp
-              For<2, cuda_thread_x_loop, // zone
+        RAJA::statement::CudaKernelFixed<256,
+          For<0, RAJA::cuda_block_z_loop, // moment
+            For<1, RAJA::cuda_block_y_loop, // DstGrp
+              For<2, RAJA::cuda_global_size_x_direct<256>, // zone
                 Lambda<0>
               >
             >
@@ -314,10 +314,10 @@ template<>
 struct Policy_Scattering<ArchLayoutT<ArchT_HIP, LayoutT_DGZ>> {
   using AccumPolicy =
     KernelPolicy<
-      HipKernel<
-        For<0, hip_block_x_loop, // moment
-          For<1, hip_block_y_loop, // DstGrp
-            For<2, hip_thread_x_loop, // zone
+      RAJA::statement::HipKernelFixed<256,
+        For<0, RAJA::hip_block_z_loop, // moment
+          For<1, RAJA::hip_block_y_loop, // DstGrp
+            For<2, RAJA::hip_global_size_x_direct<256>, // zone
               Lambda<0>
             >
           >
@@ -347,10 +347,10 @@ template<>
 struct Policy_Scattering<ArchLayoutT<ArchT_HIP, LayoutT_GDZ>> {
     using AccumPolicy =
       KernelPolicy<
-        HipKernel<
-          For<0, hip_block_x_loop, // moment
-            For<1, hip_block_y_loop, // DstGrp
-              For<2, hip_thread_x_loop, // zone
+        RAJA::statement::HipKernelFixed<256,
+          For<0, RAJA::hip_block_z_loop, // moment
+            For<1, RAJA::hip_block_y_loop, // DstGrp
+              For<2, RAJA::hip_global_size_x_direct<256>, // zone
                 Lambda<0>
               >
             >
